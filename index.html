@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FEAST EDIBLES · V4 MIDNIGHT SYNTH · IIM JAMMU GROUP 9</title>
+  <link rel="stylesheet" href="gaudy-v4.css" />
+</head>
+<body data-mood="0">
+  <div class="synth-grid"></div>
+  <canvas id="fx-canvas"></canvas>
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- CINEMA LAUNCH GATE -->
+  <div id="intro-gate" role="button" tabindex="0">
+    <div style="font-family:var(--font-display);font-size:15px;letter-spacing:6px;color:var(--tertiary);margin-bottom:10px;">TOPNOTCH FOODS LLP · IIM JAMMU GROUP 9</div>
+    <div id="intro-logo">FEAST EDIBLES</div>
+    <div style="margin-top:24px;font-family:var(--font-display);font-size:16px;font-weight:700;letter-spacing:3px;color:#0b0610;background:var(--secondary);padding:10px 26px;border-radius:999px;">▶ CLICK OR PRESS SPACE TO LAUNCH</div>
+  </div>
+
+  <!-- 16PX TOP & BOTTOM TICKERS -->
+  <div class="ticker top">
+    <div class="ticker-track">
+      ⚡ FEAST EDIBLES BY TOPNOTCH · SERVE IT. EAT IT. LOVE IT. · ₹2.10L STAGED PILOT · 31.24% BASE IRR · ₹2.77L 7-YR NPV · 30.70% BLENDED CM · 120,000 YR-1 PCS · FROST &amp; CRUNCH LIVE · SIP GATED ⚡
+    </div>
+  </div>
+
+  <!-- FOOLPROOF MINIMAL HUD (→ / ← / G / B / M) -->
+  <div class="hud-bar">
+    <div class="hud-group">
+      <span id="ch-label" style="font-family:var(--font-display);font-size:13px;font-weight:700;letter-spacing:1.5px;color:var(--secondary);">01 · COMPANY</span>
+    </div>
+    <div class="hud-group">
+      <button class="hud-btn" id="btn-prev" type="button">◀</button>
+      <span id="slide-num" style="font-family:var(--font-display);font-weight:700;color:var(--secondary);padding:0 6px;">01 / 16</span>
+      <button class="hud-btn" id="btn-next" type="button">▶</button>
+      <button class="hud-btn active" id="btn-sfx" type="button">🔊</button>
+      <button class="hud-btn" id="btn-bgm" type="button">🎵</button>
+      <button class="hud-btn" id="btn-jump" type="button">G</button>
+    </div>
+  </div>
+
+  <div class="beat-dots" id="beat-dots"></div>
+
+  <main id="stage"></main>
+
+  <div class="ticker bottom">
+    <div class="ticker-track">
+      ★ ALL 35 ORIGINAL SLIDES PACKED INTO 16 FULL-BLEED SLIDES · [→] NEXT BEAT/SLIDE · [←] BACK · [G] Q&amp;A JUMP · [B] SYNTH BGM · [M] MUTE ★
+    </div>
+  </div>
+
+  <div id="gta-overlay"></div>
+
+  <div id="jump-modal">
+    <div style="display:flex;gap:14px;align-items:center;">
+      <span style="font-family:var(--font-hype);font-size:32px;color:var(--secondary);">Q&amp;A SLIDE JUMP</span>
+      <input id="jump-q" type="search" placeholder="Filter by topic: tam, survey, frost, ansoff, keller, npv, gates..." style="flex:1;padding:12px 16px;font-size:17px;border-radius:10px;border:1.5px solid var(--secondary);background:#120b1e;color:#fff;" />
+      <button class="hud-btn" id="jump-close" type="button">ESC</button>
+    </div>
+    <div class="jump-grid" id="jump-grid"></div>
+  </div>
+
+  <script src="images.js"></script>
+  <script src="gaudy-audio-v2.js"></script>
+  <script>
+    window.feastImg = function(k) {
+      const map = { frost: 'assets/feast-frost.gif', crunch: 'assets/feast-crunch.gif', sip: 'assets/feast-sip.gif' };
+      if (typeof k === 'string' && map[k]) return map[k];
+      return (window.FEAST_IMAGES && window.FEAST_IMAGES[k]) ? window.FEAST_IMAGES[k] : '';
+    };
+  </script>
+  <script src="slides-v4.js"></script>
+  <script>
+    (() => {
+      let sIdx = 0, bIdx = 0, nBeats = 1, sfxOn = true, started = false;
+      const stage = document.getElementById('stage');
+      const chLabel = document.getElementById('ch-label');
+      const slideNum = document.getElementById('slide-num');
+      const beatDots = document.getElementById('beat-dots');
+      const gate = document.getElementById('intro-gate');
+      const logoEl = document.getElementById('intro-logo');
+      const jumpModal = document.getElementById('jump-modal');
+      const jumpQ = document.getElementById('jump-q');
+      const jumpGrid = document.getElementById('jump-grid');
+
+      if (window.GaudyFX && !window.GaudyFX._v4Patched) {
+        const baseBanner = window.GaudyFX.showGTABanner;
+        window.GaudyFX.showGTABanner = function(title, sub, opts = {}) {
+          if (opts.infiniteLoop) {
+            const ov = document.getElementById('gta-overlay');
+            ov.innerHTML = `<div class="gta-title">${title}</div><div class="gta-sub">${sub}</div>`;
+            ov.classList.add('show');
+            window.GaudyFX.startMissionPassedInfinite();
+            window.GaudyFX.fireConfetti(200);
+            setTimeout(() => ov.classList.remove('show'), 3500);
+            return;
+          }
+          baseBanner(title, sub, opts);
+        };
+        window.GaudyFX._v4Patched = true;
+      }
+
+      const list = () => window.FEAST_SLIDES || [];
+
+      function renderDots() {
+        beatDots.innerHTML = Array.from({ length: nBeats }, (_, i) =>
+          `<span class="b-dot ${i < bIdx ? 'done' : (i === bIdx ? 'now' : '')}"></span>`
+        ).join('');
+      }
+
+      function paintBeats(s, fireHook) {
+        stage.querySelectorAll('.beat').forEach((el, i) => {
+          el.classList.toggle('on', i <= bIdx);
+          if (i <= bIdx && window.GaudyFX) {
+            window.GaudyFX.animateOdometers(el);
+            window.GaudyFX.animateBars(el);
+          }
+        });
+        renderDots();
+        if (fireHook && typeof s.onBeat === 'function') s.onBeat(bIdx, stage);
+      }
+
+      function goTo(idx, { all = false, silent = false } = {}) {
+        const arr = list();
+        if (!arr.length) return;
+        sIdx = Math.max(0, Math.min(arr.length - 1, idx));
+        const s = arr[sIdx];
+        document.body.dataset.mood = String(s.mood ?? 0);
+        chLabel.textContent = s.ch || `SLIDE ${sIdx + 1}`;
+        slideNum.textContent = `${String(sIdx + 1).padStart(2, '0')} / ${String(arr.length).padStart(2, '0')}`;
+        stage.innerHTML = `<section class="slide-canvas"><div><h1 class="slide-h1">${s.title}</h1>${s.sub ? `<p class="slide-lead">${s.sub}</p>` : ''}</div>${s.render()}</section>`;
+        nBeats = Math.max(1, s.beats || stage.querySelectorAll('.beat').length);
+        bIdx = all ? nBeats - 1 : 0;
+        paintBeats(s, !all);
+        if (!silent && window.GaudyFX) window.GaudyFX.playWhoosh();
+        stage.scrollTop = 0;
+      }
+
+      function stepNext() {
+        const arr = list();
+        const s = arr[sIdx];
+        if (bIdx < nBeats - 1) {
+          bIdx++;
+          paintBeats(s, true);
+          if (window.GaudyFX) window.GaudyFX.playBeatPop();
+        } else if (sIdx < arr.length - 1) {
+          goTo(sIdx + 1);
+        }
+      }
+
+      function stepPrev() {
+        if (bIdx > 0) { bIdx--; paintBeats(list()[sIdx], false); }
+        else if (sIdx > 0) goTo(sIdx - 1, { all: true });
+      }
+
+      function launch() {
+        if (started) return;
+        started = true;
+        logoEl.classList.add('go');
+        if (window.GaudyFX) {
+          window.GaudyFX.playNetflixTadum();
+          setTimeout(() => window.GaudyFX.startBGM(), 1700);
+        }
+        setTimeout(() => { gate.classList.add('hide'); goTo(0, { silent: true }); }, 680);
+      }
+      gate.addEventListener('click', launch);
+
+      function renderJump(qText = '') {
+        const q = qText.trim().toLowerCase();
+        jumpGrid.innerHTML = list().map((s, i) => ({ s, i }))
+          .filter(({ s }) => !q || `${s.ch} ${s.title} ${s.sub} ${s.tags}`.toLowerCase().includes(q))
+          .map(({ s, i }) => `<div class="jump-card" data-go="${i}"><div style="font-size:11px;color:var(--tertiary);font-weight:700;">SLIDE ${i + 1} · ${s.ch}</div><div style="font-family:var(--font-display);font-size:15.5px;color:var(--secondary);font-weight:700;margin-top:3px;">${s.title}</div></div>`).join('');
+        jumpGrid.querySelectorAll('.jump-card').forEach(el => el.addEventListener('click', () => {
+          jumpModal.classList.remove('open');
+          goTo(parseInt(el.dataset.go, 10), { all: true });
+        }));
+      }
+
+      function toggleJump(open) {
+        jumpModal.classList.toggle('open', open);
+        if (open) { jumpQ.value = ''; renderJump(''); jumpQ.focus(); }
+      }
+
+      document.getElementById('btn-prev').addEventListener('click', stepPrev);
+      document.getElementById('btn-next').addEventListener('click', stepNext);
+      document.getElementById('btn-jump').addEventListener('click', () => toggleJump(true));
+      document.getElementById('jump-close').addEventListener('click', () => toggleJump(false));
+      jumpQ.addEventListener('input', e => renderJump(e.target.value));
+      jumpQ.addEventListener('keydown', e => { if (e.key === 'Enter') { const first = jumpGrid.querySelector('.jump-card'); if (first) first.click(); } });
+
+      const bSfx = document.getElementById('btn-sfx');
+      bSfx.addEventListener('click', () => {
+        sfxOn = !sfxOn;
+        if (window.GaudyFX) window.GaudyFX.setAudio(sfxOn);
+        bSfx.classList.toggle('active', sfxOn);
+        bSfx.textContent = sfxOn ? '🔊' : '🔇';
+      });
+      document.getElementById('btn-bgm').addEventListener('click', () => {
+        if (window.GaudyFX) window.GaudyFX.toggleBGM();
+      });
+
+      document.addEventListener('keydown', e => {
+        if (!started && (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight')) { e.preventDefault(); launch(); return; }
+        if (e.target.tagName === 'INPUT') { if (e.key === 'Escape') toggleJump(false); return; }
+        if (jumpModal.classList.contains('open')) { if (e.key === 'Escape') toggleJump(false); return; }
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); stepNext(); }
+        else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); stepPrev(); }
+        else if (e.key.toLowerCase() === 'g') { e.preventDefault(); toggleJump(true); }
+        else if (e.key.toLowerCase() === 'm') bSfx.click();
+        else if (e.key.toLowerCase() === 'b') { if (window.GaudyFX) window.GaudyFX.toggleBGM(); }
+      });
+
+      if (window.GaudyFX) window.GaudyFX.initParticles();
+    })();
+  </script>
+</body>
+</html>
